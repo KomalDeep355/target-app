@@ -1,0 +1,68 @@
+0 verbose cli C:\Program Files\nodejs\node.exe C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.16.0
+2 info using node@v24.18.0
+3 silly config load:file:C:\Program Files\nodejs\node_modules\npm\npmrc
+4 silly config load:file:D:\Projects\target-app\.npmrc
+5 silly config load:file:C:\Users\HP\AppData\Roaming\npm\etc\npmrc
+6 verbose title npm install
+7 verbose argv "install" "--userconfig" "D:\\Projects\\target-app\\.npmrc" "--cache" "D:\\Projects\\target-app\\.npm-cache"
+8 verbose logfile logs-max:10 dir:D:\Projects\target-app\.npm-cache\_logs\2026-12-23T09_07_09_009Z-
+9 verbose logfile D:\Projects\target-app\.npm-cache\_logs\2026-12-23T09_07_09_009Z-debug-0.log
+10 silly logfile done cleaning log files
+11 silly packumentCache heap:2348810240 maxSize:587202560 maxEntrySize:293601280
+12 silly idealTree buildDeps
+13 silly fetch manifest typescript@>=4.3 <7
+14 silly packumentCache full:https://registry.npmjs.org/typescript cache-miss
+15 http fetch GET 200 https://registry.npmjs.org/npm 1453ms
+16 http fetch GET 200 https://registry.npmjs.org/typescript 2123ms (cache miss)
+17 silly packumentCache full:https://registry.npmjs.org/typescript set size:undefined disposed:false
+18 verbose stack Error: could not resolve
+18 verbose stack     at PlaceDep.failPeerConflict (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\place-dep.js:503:25)
+18 verbose stack     at new PlaceDep (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\place-dep.js:157:21)
+18 verbose stack     at #buildDepStep (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\build-ideal-tree.js:995:18)
+18 verbose stack     at async Arborist.buildIdealTree (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\build-ideal-tree.js:178:7)
+18 verbose stack     at async Promise.all (index 1)
+18 verbose stack     at async Arborist.reify (C:\Program Files\nodejs\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\reify.js:112:5)
+18 verbose stack     at async Install.exec (C:\Program Files\nodejs\node_modules\npm\lib\commands\install.js:157:5)
+18 verbose stack     at async Npm.exec (C:\Program Files\nodejs\node_modules\npm\lib\npm.js:193:9)
+18 verbose stack     at async module.exports (C:\Program Files\nodejs\node_modules\npm\lib\cli\entry.js:67:5)
+19 error code ERESOLVE
+20 error ERESOLVE could not resolve
+21 error
+22 error While resolving: ts-jest@29.4.15
+22 error Found: typescript@7.1.2
+22 error node_modules/typescript
+22 error   dev typescript@"^7.1.2" from the root project
+22 error
+22 error Could not resolve dependency:
+22 error peer typescript@">=4.3 <7" from ts-jest@29.4.15
+22 error node_modules/ts-jest
+22 error   dev ts-jest@"^29.4.15" from the root project
+22 error
+22 error Conflicting peer dependency: typescript@6.0.3
+22 error node_modules/typescript
+22 error   peer typescript@">=4.3 <7" from ts-jest@29.4.15
+22 error   node_modules/ts-jest
+22 error     dev ts-jest@"^29.4.15" from the root project
+22 error
+22 error Fix the upstream dependency conflict, or retry this command with --force or --legacy-peer-deps to accept an incorrect (and potentially broken) dependency resolution.
+23 error
+23 error
+23 error For a full report see:
+23 error D:\Projects\target-app\.npm-cache\_logs\2026-12-23T09_07_09_009Z-eresolve-report.txt
+24 silly unfinished npm timer reify 1798016831900
+25 silly unfinished npm timer reify:loadTrees 1798016831902
+26 silly unfinished npm timer idealTree:buildDeps 1798016832320
+27 silly unfinished npm timer idealTree:node_modules/ts-jest 1798016832337
+28 verbose cwd D:\Projects\target-app
+29 verbose os Windows_NT 10.0.26300
+30 verbose node v24.18.0
+31 verbose npm  v11.16.0
+32 notice
+32 notice New major version of npm available! 11.16.0 -> 12.2.3
+32 notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+32 notice To update run: npm install -g npm@12.2.3
+32 notice  { force: true, Symbol(proc-log.meta): true }
+33 verbose exit 1
+34 verbose code 1
+35 error A complete log of this run can be found in: D:\Projects\target-app\.npm-cache\_logs\2026-12-23T09_07_09_009Z-debug-0.log

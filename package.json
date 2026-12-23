@@ -1,12 +1,21 @@
 {
   "name": "target-app",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "TypeScript backend utility library and mutation-testing benchmark",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "jest --runInBand",
+    "test:coverage": "jest --coverage --runInBand",
+    "build": "tsc -p tsconfig.json",
+    "mutation": "stryker run"
   },
-  "keywords": [],
+  "keywords": [
+    "typescript",
+    "jest",
+    "stryker",
+    "mutation-testing"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
@@ -14,6 +23,7 @@
     "@stryker-mutator/core": "^8.5.0",
     "@stryker-mutator/jest-runner": "^8.5.0",
     "@types/jest": "^29.5.12",
+    "@types/node": "^26.6.12",
     "jest": "^29.7.0",
     "ts-jest": "^29.1.2",
     "typescript": "^5.3.3"

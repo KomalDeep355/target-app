@@ -18,18 +18,25 @@ export interface InvoiceCalculationResult {
 }
 
 export class InvoiceCalculator {
-  constructor(private defaultTaxRate: number = 0.2, private shippingThreshold: number = 100) {}
+  constructor(private defaultTaxRate: number = 0.2, private shippingThreshold: number = 100) {
+    if (!Number.isFinite(defaultTaxRate) || defaultTaxRate < 0) {
+      throw new Error("Default tax rate must be a non-negative finite number");
+    }
+    if (!Number.isFinite(shippingThreshold) || shippingThreshold < 0) {
+      throw new Error("Shipping threshold must be a non-negative finite number");
+    }
+  }
 
   public calculate(items: InvoiceItem[], shippingFee: number = 10, couponDiscountPercent: number = 0): InvoiceCalculationResult {
     if (!items || !Array.isArray(items)) {
       throw new Error("Invalid items array provided");
     }
 
-    if (shippingFee < 0) {
-      throw new Error("Shipping fee cannot be negative");
+    if (!Number.isFinite(shippingFee) || shippingFee < 0) {
+      throw new Error("Shipping fee must be a non-negative finite number");
     }
 
-    if (couponDiscountPercent < 0 || couponDiscountPercent > 100) {
+    if (!Number.isFinite(couponDiscountPercent) || couponDiscountPercent < 0 || couponDiscountPercent > 100) {
       throw new Error("Coupon discount percent must be between 0 and 100");
     }
 
@@ -39,8 +46,10 @@ export class InvoiceCalculator {
     let itemCount = 0;
 
     for (const item of items) {
-      if (item.quantity <= 0 || item.unitPrice < 0) {
-        throw new Error(`Invalid quantity or unit price for item ${item.id}`);
+      if (!item || !Number.isFinite(item.quantity) || item.quantity < 0 ||
+          !Number.isFinite(item.unitPrice) || item.unitPrice < 0) {
+        const itemId = item && typeof item.id === 'string' ? item.id : 'unknown';
+        throw new Error(`Invalid quantity or unit price for item ${itemId}`);
       }
 
       const itemGross = item.quantity * item.unitPrice;
@@ -48,7 +57,7 @@ export class InvoiceCalculator {
       itemCount += item.quantity;
 
       const itemDiscountPct = item.discountPercent ?? 0;
-      if (itemDiscountPct < 0 || itemDiscountPct > 100) {
+      if (!Number.isFinite(itemDiscountPct) || itemDiscountPct < 0 || itemDiscountPct > 100) {
         throw new Error(`Invalid discount percent for item ${item.id}`);
       }
 
@@ -57,13 +66,20 @@ export class InvoiceCalculator {
 
       const taxableBase = itemGross - itemDiscountAmount;
       const rate = item.taxRate !== undefined ? item.taxRate : this.defaultTaxRate;
+      if (!Number.isFinite(rate) || rate < 0) {
+        throw new Error(`Invalid tax rate for item ${item.id}`);
+      }
       totalTax += taxableBase * rate;
+
+      if (![itemGross, subtotal, itemCount, itemDiscountAmount, totalDiscount, totalTax].every(Number.isFinite)) {
+        throw new Error("Invoice values exceed the supported numeric range");
+      }
     }
 
     const globalCouponDiscount = ((subtotal - totalDiscount) * couponDiscountPercent) / 100;
     totalDiscount += globalCouponDiscount;
 
-    const taxableAmount = Math.max(0, subtotal - totalDiscount);
+    const taxableAmount = this.roundMoney(Math.max(0, subtotal - totalDiscount));
     
     // Recalculate tax proportionally if global coupon applies
     if (couponDiscountPercent > 0 && subtotal > 0) {
@@ -71,21 +87,31 @@ export class InvoiceCalculator {
       totalTax *= adjustmentRatio;
     }
 
+    if (![totalDiscount, taxableAmount, totalTax].every(Number.isFinite)) {
+      throw new Error("Invoice values exceed the supported numeric range");
+    }
+
     let finalShipping = shippingFee;
     if (taxableAmount >= this.shippingThreshold || taxableAmount === 0) {
       finalShipping = 0;
     }
 
-    const grandTotal = taxableAmount + totalTax + finalShipping;
+    const roundedTax = this.roundMoney(totalTax);
+    const roundedShipping = this.roundMoney(finalShipping);
+    const grandTotal = this.roundMoney(taxableAmount + roundedTax + roundedShipping);
 
     return {
-      subtotal: Number(subtotal.toFixed(2)),
-      totalDiscount: Number(totalDiscount.toFixed(2)),
-      taxableAmount: Number(taxableAmount.toFixed(2)),
-      totalTax: Number(totalTax.toFixed(2)),
-      shippingFee: Number(finalShipping.toFixed(2)),
-      grandTotal: Number(grandTotal.toFixed(2)),
+      subtotal: this.roundMoney(subtotal),
+      totalDiscount: this.roundMoney(totalDiscount),
+      taxableAmount,
+      totalTax: roundedTax,
+      shippingFee: roundedShipping,
+      grandTotal,
       itemCount
     };
+  }
+
+  private roundMoney(value: number): number {
+    return Number(value.toFixed(2));
   }
 }

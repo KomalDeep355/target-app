@@ -8,12 +8,31 @@ export interface RetryOptions {
 
 export class RetryPolicy {
   constructor(private options: RetryOptions) {
-    if (options.maxRetries < 0 || options.baseDelayMs < 0) {
-      throw new Error("Invalid retry options: retries and base delay must be non-negative");
+    if (!Number.isSafeInteger(options.maxRetries) || options.maxRetries < 0 ||
+        !Number.isFinite(options.baseDelayMs) || options.baseDelayMs < 0) {
+      throw new Error("Invalid retry options: retries must be a non-negative integer and delay must be non-negative");
+    }
+    if (options.maxDelayMs !== undefined &&
+        (!Number.isFinite(options.maxDelayMs) || options.maxDelayMs < 0)) {
+      throw new Error("Maximum delay must be a non-negative finite number");
+    }
+    if (options.backoffFactor !== undefined &&
+        (!Number.isFinite(options.backoffFactor) || options.backoffFactor <= 0)) {
+      throw new Error("Backoff factor must be a positive finite number");
+    }
+    if (options.jitter !== undefined && typeof options.jitter !== 'boolean') {
+      throw new Error("Jitter must be a boolean");
     }
   }
 
-  public async execute<T>(fn: () => Promise<T>, shouldRetry?: (error: any) => boolean): Promise<T> {
+  public async execute<T>(fn: () => Promise<T>, shouldRetry?: (error: unknown) => boolean): Promise<T> {
+    if (typeof fn !== 'function') {
+      throw new Error("Retry operation must be a function");
+    }
+    if (shouldRetry !== undefined && typeof shouldRetry !== 'function') {
+      throw new Error("Retry predicate must be a function");
+    }
+
     let attempts = 0;
     const factor = this.options.backoffFactor ?? 2;
     const maxDelay = this.options.maxDelayMs ?? 30000;

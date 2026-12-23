@@ -12,7 +12,12 @@ export class InventoryLedger {
   private auditLog: Array<{ timestamp: number; sku: string; action: string; qtyChange: number; warehouseId: string }> = [];
 
   public addItem(record: InventoryItemRecord): void {
-    if (!record.sku || record.quantity < 0 || record.reserved < 0) {
+    if (!record || !this.isIdentifier(record.sku) || !this.isIdentifier(record.warehouseId) ||
+        !this.isIdentifier(record.name) ||
+        !this.isNonNegativeSafeInteger(record.quantity) ||
+        !this.isNonNegativeSafeInteger(record.reserved) ||
+        !this.isNonNegativeSafeInteger(record.reorderLevel) ||
+        record.reserved > record.quantity) {
       throw new Error("Invalid inventory record parameters");
     }
     const key = `${record.warehouseId}:${record.sku}`;
@@ -24,6 +29,11 @@ export class InventoryLedger {
   }
 
   public adjustStock(warehouseId: string, sku: string, delta: number): number {
+    this.validateIdentifiers(warehouseId, sku);
+    if (!Number.isSafeInteger(delta)) {
+      throw new Error("Stock adjustment must be a safe integer");
+    }
+
     const key = `${warehouseId}:${sku}`;
     const item = this.inventory.get(key);
     if (!item) {
@@ -31,6 +41,9 @@ export class InventoryLedger {
     }
 
     const newQty = item.quantity + delta;
+    if (!Number.isSafeInteger(newQty)) {
+      throw new Error("Adjusted stock exceeds the supported numeric range");
+    }
     if (newQty < 0) {
       throw new Error(`Insufficient stock for ${sku} in warehouse ${warehouseId}. Cannot drop below zero.`);
     }
@@ -47,9 +60,8 @@ export class InventoryLedger {
   }
 
   public reserveStock(warehouseId: string, sku: string, qty: number): boolean {
-    if (qty <= 0) {
-      throw new Error("Reservation quantity must be positive");
-    }
+    this.validateIdentifiers(warehouseId, sku);
+    this.validatePositiveQuantity(qty, "Reservation");
     const key = `${warehouseId}:${sku}`;
     const item = this.inventory.get(key);
     if (!item) {
@@ -68,9 +80,8 @@ export class InventoryLedger {
   }
 
   public releaseReservation(warehouseId: string, sku: string, qty: number): void {
-    if (qty <= 0) {
-      throw new Error("Release quantity must be positive");
-    }
+    this.validateIdentifiers(warehouseId, sku);
+    this.validatePositiveQuantity(qty, "Release");
     const key = `${warehouseId}:${sku}`;
     const item = this.inventory.get(key);
     if (!item) {
@@ -87,6 +98,7 @@ export class InventoryLedger {
   }
 
   public checkReorderNeeded(warehouseId: string, sku: string): boolean {
+    this.validateIdentifiers(warehouseId, sku);
     const key = `${warehouseId}:${sku}`;
     const item = this.inventory.get(key);
     if (!item) {
@@ -107,5 +119,25 @@ export class InventoryLedger {
 
   public getAuditLog() {
     return [...this.auditLog];
+  }
+
+  private isIdentifier(value: unknown): value is string {
+    return typeof value === 'string' && value.trim().length > 0;
+  }
+
+  private isNonNegativeSafeInteger(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  }
+
+  private validateIdentifiers(warehouseId: string, sku: string): void {
+    if (!this.isIdentifier(warehouseId) || !this.isIdentifier(sku)) {
+      throw new Error("A valid warehouse ID and SKU are required");
+    }
+  }
+
+  private validatePositiveQuantity(quantity: number, operation: string): void {
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      throw new Error(`${operation} quantity must be a positive safe integer`);
+    }
   }
 }

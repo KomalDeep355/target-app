@@ -9,13 +9,18 @@ export class RateLimiter {
   private blockedUntil: Map<string, number> = new Map();
 
   constructor(private options: RateLimiterOptions) {
-    if (options.windowMs <= 0 || options.maxRequests <= 0) {
+    if (!Number.isSafeInteger(options.windowMs) || options.windowMs <= 0 ||
+        !Number.isSafeInteger(options.maxRequests) || options.maxRequests <= 0) {
       throw new Error("Window and maxRequests must be positive integers");
+    }
+    if (options.blockDurationMs !== undefined &&
+        (!Number.isSafeInteger(options.blockDurationMs) || options.blockDurationMs <= 0)) {
+      throw new Error("Block duration must be a positive integer");
     }
   }
 
   public checkLimit(clientId: string): { allowed: boolean; remainingRequests: number; resetTimeMs: number; blocked: boolean } {
-    if (!clientId || typeof clientId !== 'string') {
+    if (typeof clientId !== 'string' || clientId.trim().length === 0) {
       throw new Error("Valid client ID is required");
     }
 
@@ -23,14 +28,14 @@ export class RateLimiter {
 
     // Check if client is currently blocked
     const blockExpiry = this.blockedUntil.get(clientId);
-    if (blockExpiry && now < blockExpiry) {
+    if (blockExpiry !== undefined && now < blockExpiry) {
       return {
         allowed: false,
         remainingRequests: 0,
         resetTimeMs: blockExpiry - now,
         blocked: true
       };
-    } else if (blockExpiry && now >= blockExpiry) {
+    } else if (blockExpiry !== undefined && now >= blockExpiry) {
       this.blockedUntil.delete(clientId);
     }
 
@@ -55,7 +60,7 @@ export class RateLimiter {
       return {
         allowed: false,
         remainingRequests: 0,
-        resetTimeMs: timestamps[0] + this.options.windowMs - now,
+        resetTimeMs: (timestamps[0] ?? now) + this.options.windowMs - now,
         blocked: false
       };
     }
@@ -64,7 +69,7 @@ export class RateLimiter {
     this.requests.set(clientId, timestamps);
 
     const remaining = this.options.maxRequests - timestamps.length;
-    const resetTime = this.options.windowMs;
+    const resetTime = (timestamps[0] ?? now) + this.options.windowMs - now;
 
     return {
       allowed: true,

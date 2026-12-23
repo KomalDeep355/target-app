@@ -7,9 +7,11 @@ export interface SanitizerOptions {
 }
 
 export class InputSanitizer {
-  constructor(private defaultOptions: SanitizerOptions = { trimWhitespace: true, stripHtmlTags: true }) {}
+  constructor(private defaultOptions: SanitizerOptions = { trimWhitespace: true, stripHtmlTags: true }) {
+    this.validateOptions(defaultOptions);
+  }
 
-  public sanitizeString(input: string, options?: SanitizerOptions): string {
+  public sanitizeString(input: unknown, options?: SanitizerOptions): string {
     if (input === null || input === undefined) {
       return '';
     }
@@ -19,8 +21,9 @@ export class InputSanitizer {
     }
 
     const opts = { ...this.defaultOptions, ...options };
+    this.validateOptions(opts);
 
-    let result = input;
+    let result = input as string;
 
     if (opts.trimWhitespace) {
       result = result.trim();
@@ -28,10 +31,9 @@ export class InputSanitizer {
 
     if (opts.stripHtmlTags) {
       if (opts.allowedTags && opts.allowedTags.length > 0) {
-        // Basic tag filter simulation
         const tagRegex = /<\/?([a-zA-Z0-9]+)[^>]*>/g;
         result = result.replace(tagRegex, (match, tagName) => {
-          return opts.allowedTags!.includes(tagName.toLowerCase()) ? match : '';
+          return opts.allowedTags!.some(tag => tag.toLowerCase() === tagName.toLowerCase()) ? match : '';
         });
       } else {
         result = result.replace(/<[^>]*>?/gm, '');
@@ -45,7 +47,7 @@ export class InputSanitizer {
         .replace(/--/g, '');
     }
 
-    if (opts.maxLength !== undefined && opts.maxLength >= 0) {
+    if (opts.maxLength !== undefined) {
       if (result.length > opts.maxLength) {
         result = result.substring(0, opts.maxLength);
       }
@@ -54,7 +56,7 @@ export class InputSanitizer {
     return result;
   }
 
-  public sanitizeEmail(email: string): string {
+  public sanitizeEmail(email: unknown): string {
     if (!email || typeof email !== 'string') {
       return '';
     }
@@ -66,22 +68,56 @@ export class InputSanitizer {
     return sanitized.toLowerCase();
   }
 
-  public sanitizeObject<T extends Record<string, any>>(obj: T, options?: SanitizerOptions): T {
+  public sanitizeObject<T>(obj: T, options?: SanitizerOptions): T {
     if (!obj || typeof obj !== 'object') {
       return obj;
     }
 
-    const sanitizedObj: Record<string, any> = Array.isArray(obj) ? [] : {};
-    for (const key of Object.keys(obj)) {
-      const val = obj[key];
-      if (typeof val === 'string') {
-        sanitizedObj[key] = this.sanitizeString(val, options);
-      } else if (typeof val === 'object' && val !== null) {
-        sanitizedObj[key] = this.sanitizeObject(val, options);
-      } else {
-        sanitizedObj[key] = val;
+    this.validateOptions({ ...this.defaultOptions, ...options });
+    const ancestors = new WeakSet<object>();
+
+    const sanitizeValue = (value: unknown): unknown => {
+      if (typeof value === 'string') {
+        return this.sanitizeString(value, options);
+      }
+      if (!value || typeof value !== 'object') {
+        return value;
+      }
+      if (ancestors.has(value)) {
+        throw new Error("Cannot sanitize circular object references");
+      }
+
+      ancestors.add(value);
+      if (Array.isArray(value)) {
+        const sanitizedArray = value.map(sanitizeValue);
+        ancestors.delete(value);
+        return sanitizedArray;
+      }
+
+      const sanitizedObject: Record<string, unknown> = {};
+      for (const key of Object.keys(value)) {
+        sanitizedObject[key] = sanitizeValue((value as Record<string, unknown>)[key]);
+      }
+      ancestors.delete(value);
+      return sanitizedObject;
+    };
+
+    return sanitizeValue(obj) as T;
+  }
+
+  private validateOptions(options: SanitizerOptions): void {
+    for (const key of ['trimWhitespace', 'stripHtmlTags', 'escapeSql'] as const) {
+      if (options[key] !== undefined && typeof options[key] !== 'boolean') {
+        throw new Error(`${key} must be a boolean`);
       }
     }
-    return sanitizedObj as T;
+    if (options.allowedTags !== undefined &&
+        (!Array.isArray(options.allowedTags) || options.allowedTags.some(tag => typeof tag !== 'string'))) {
+      throw new Error("allowedTags must be an array of strings");
+    }
+    if (options.maxLength !== undefined &&
+        (!Number.isSafeInteger(options.maxLength) || options.maxLength < 0)) {
+      throw new Error("maxLength must be a non-negative safe integer");
+    }
   }
 }
